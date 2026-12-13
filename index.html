@@ -1,0 +1,2273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arachnid Stick - 2D Spider Platformer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e14;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Bar */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-icon {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1.5px solid rgba(148, 163, 184, 0.4);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .btn-icon:active {
+      transform: scale(0.94);
+    }
+
+    .btn-shop {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-color: #c4b5fd;
+    }
+
+    /* Touch Controls - Adaptive to Portrait & Landscape */
+    #touch-controls {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      width: 100%;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .control-cluster {
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: rgba(30, 41, 59, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      transition: background 0.1s, transform 0.08s;
+    }
+
+    .touch-btn.active, .touch-btn:active {
+      background: rgba(99, 102, 241, 0.85);
+      border-color: #fff;
+      transform: scale(0.92);
+    }
+
+    .touch-btn.jump-btn {
+      width: 74px;
+      height: 74px;
+      background: rgba(16, 185, 129, 0.65);
+      border-color: rgba(167, 243, 208, 0.6);
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .touch-btn.jump-btn.active, .touch-btn.jump-btn:active {
+      background: rgba(16, 185, 129, 0.95);
+    }
+
+    .touch-btn.jump-btn.web-ready {
+      background: rgba(56, 189, 248, 0.78);
+      border-color: #e0f2fe;
+    }
+
+    .touch-btn.ragdoll-btn {
+      width: 56px;
+      height: 56px;
+      background: rgba(244, 63, 94, 0.6);
+      border-color: rgba(254, 205, 211, 0.5);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .touch-btn.ragdoll-btn.active {
+      background: rgba(244, 63, 94, 0.95);
+    }
+
+    /* Modals (Shop, Crates, Level Select, Toast) */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      border: 1.5px solid #334155;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      background: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+    }
+
+    .modal-header h2 {
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .close-btn {
+      background: #334155;
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: flex;
+      background: #0f172a;
+      padding: 0 12px;
+      gap: 6px;
+      border-bottom: 1px solid #334155;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 6px;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: #fff;
+      border-bottom-color: #8b5cf6;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (min-width: 480px) {
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .shop-item {
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .shop-item.equipped {
+      border-color: #10b981;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+    }
+
+    .rarity-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.6px;
+    }
+
+    .rarity-common { background: #475569; color: #f1f5f9; }
+    .rarity-uncommon { background: #059669; color: #ecfdf5; }
+    .rarity-rare { background: #2563eb; color: #eff6ff; }
+    .rarity-mythic { background: linear-gradient(90deg, #d97706, #db2777); color: #fff; }
+
+    .action-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      color: #fff;
+      background: #4f46e5;
+      transition: transform 0.1s;
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .action-btn.owned {
+      background: #334155;
+    }
+
+    .action-btn.equipped-btn {
+      background: #10b981;
+    }
+
+    .action-btn.diamond-btn {
+      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+    }
+
+    /* Message Banner (replaces alert) */
+    #toast {
+      position: absolute;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #8b5cf6;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 50;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Orientation / Landscape tweak */
+    @media (max-height: 440px) {
+      #hud { padding: 6px 12px; }
+      .stat-pill { padding: 4px 10px; font-size: 12px; }
+      .btn-icon { padding: 5px 10px; font-size: 12px; }
+      #touch-controls { bottom: 10px; padding: 0 16px; }
+      .touch-btn { width: 54px; height: 54px; font-size: 20px; }
+      .touch-btn.jump-btn { width: 62px; height: 62px; font-size: 14px; }
+      .touch-btn.ragdoll-btn { width: 46px; height: 46px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="stat-pill" id="level-pill">🕸️ Lvl 1</div>
+      <div class="stat-pill" id="coin-pill">🪙 <span id="coin-count">150</span></div>
+      <div class="stat-pill" id="diamond-pill">💎 <span id="diamond-count">15</span></div>
+    </div>
+    <div class="hud-group">
+      <button class="btn-icon" id="btn-levels">🗺️ Levels</button>
+      <button class="btn-icon btn-shop" id="btn-shop">🛒 Shop & Crates</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast">Welcome to Arachnid Stick!</div>
+
+  <!-- On-Screen Touch Controls -->
+  <div id="touch-controls">
+    <div class="control-cluster">
+      <button class="touch-btn" id="btn-left" aria-label="Move Left">◀</button>
+      <button class="touch-btn" id="btn-right" aria-label="Move Right">▶</button>
+    </div>
+    <div class="control-cluster" style="align-items: flex-end;">
+      <button class="touch-btn ragdoll-btn" id="btn-ragdoll" aria-label="Ragdoll Flip">FLOP</button>
+      <button class="touch-btn jump-btn" id="btn-jump" aria-label="Jump">JUMP</button>
+    </div>
+  </div>
+
+  <!-- Shop & Crates Modal -->
+  <div class="modal-overlay" id="shop-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🕸️ Spider Armory & Vault</h2>
+        <button class="close-btn" id="close-shop">✕</button>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="crates">📦 Crates & Gifts</button>
+        <button class="tab-btn" data-tab="skins">🎭 Skins</button>
+        <button class="tab-btn" data-tab="colors">🎨 Colors</button>
+        <button class="tab-btn" data-tab="bank">💎 Diamond Vault</button>
+      </div>
+      <div class="modal-body" id="shop-content"></div>
+    </div>
+  </div>
+
+  <!-- Level Select Modal -->
+  <div class="modal-overlay" id="level-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🗺️ Select Web Zone</h2>
+        <button class="close-btn" id="close-levels">✕</button>
+      </div>
+      <div class="modal-body" id="level-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================
+  // 1. GAME STATE, ECONOMY, SKINS, COLORS & CRATE DEFINITIONS
+  // =========================================================
+  const STORAGE_KEY = 'arachnid_stick_save_v1';
+
+  const COLORS = [
+    { id: 'c_obsidian', name: 'Shadow Stick', hex: '#f8fafc', glow: '#94a3b8', price: 0, rarity: 'common' },
+    { id: 'c_crimson', name: 'Venom Red', hex: '#ef4444', glow: '#f87171', price: 100, rarity: 'common' },
+    { id: 'c_emerald', name: 'Forest Moss', hex: '#10b981', glow: '#34d399', price: 150, rarity: 'uncommon' },
+    { id: 'c_cyan', name: 'Electric Web', hex: '#06b6d4', glow: '#22d3ee', price: 250, rarity: 'uncommon' },
+    { id: 'c_amber', name: 'Golden Orb', hex: '#f59e0b', glow: '#fbbf24', price: 400, rarity: 'rare' },
+    { id: 'c_violet', name: 'Nebula Silk', hex: '#a855f7', glow: '#c084fc', price: 650, rarity: 'mythic' }
+  ];
+
+  const SKINS = [
+    { id: 's_classic', name: 'Classic Stickman', icon: '🕷️', price: 0, rarity: 'common', desc: 'Sleek 8-legged stick arachnid' },
+    { id: 's_tophat', name: 'Sir Cobweb', icon: '🎩', price: 200, rarity: 'uncommon', desc: 'Dapper gentleman top hat' },
+    { id: 's_ninja', name: 'Shinobi Weaver', icon: '🥷', price: 350, rarity: 'rare', desc: 'Crimson headband & stealth aura' },
+    { id: 's_cyber', name: 'Mecha-Arachnid', icon: '🤖', price: 500, rarity: 'rare', desc: 'Glowing visor & neon joints' },
+    { id: 's_crown', name: 'Arachnid Monarch', icon: '👑', price: 850, rarity: 'mythic', desc: 'Royal golden crown & sparkles' }
+  ];
+
+  const CRATES = [
+    {
+      id: 'crate_common',
+      tier: 'common',
+      name: 'Silk Pouch',
+      subtitle: 'Common Crate',
+      icon: '🧶',
+      diamondCost: 5,
+      coinMin: 60,
+      coinMax: 140,
+      cosmeticChance: 0.35,
+      poolRarity: ['common', 'uncommon']
+    },
+    {
+      id: 'crate_uncommon',
+      tier: 'uncommon',
+      name: 'Amber Cocoon',
+      subtitle: 'Uncommon Crate',
+      icon: '🥚',
+      diamondCost: 12,
+      coinMin: 150,
+      coinMax: 300,
+      cosmeticChance: 0.60,
+      poolRarity: ['uncommon', 'rare']
+    },
+    {
+      id: 'crate_rare',
+      tier: 'rare',
+      name: 'Venom Chest',
+      subtitle: 'Rare Crate',
+      icon: '🧪',
+      diamondCost: 25,
+      coinMin: 320,
+      coinMax: 600,
+      cosmeticChance: 0.85,
+      poolRarity: ['rare', 'mythic']
+    },
+    {
+      id: 'crate_super',
+      tier: 'mythic',
+      name: 'Arachnid Relic',
+      subtitle: 'Super / Mythic Crate',
+      icon: '👑',
+      diamondCost: 45,
+      coinMin: 700,
+      coinMax: 1200,
+      cosmeticChance: 1.0,
+      poolRarity: ['mythic']
+    }
+  ];
+
+  const DIAMOND_PACKS = [
+    { id: 'd_handful', name: 'Pouch of Shards', diamonds: 15, priceLabel: '$0.99 (Demo Pack)', tag: 'Starter' },
+    { id: 'd_bag', name: 'Weaver’s Satchel', diamonds: 50, priceLabel: '$2.99 (Demo Pack)', tag: 'Popular' },
+    { id: 'd_chest', name: 'Crystal Hive', diamonds: 140, priceLabel: '$6.99 (Demo Pack)', tag: 'Best Value' },
+    { id: 'd_vault', name: 'Monarch Hoard', diamonds: 350, priceLabel: '$14.99 (Demo Pack)', tag: '+40% Bonus' }
+  ];
+
+  let saveData = {
+    coins: 150,
+    diamonds: 15,
+    unlockedLevel: 1,
+    currentLevel: 1,
+    ownedColors: ['c_obsidian'],
+    equippedColor: 'c_obsidian',
+    ownedSkins: ['s_classic'],
+    equippedSkin: 's_classic'
+  };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        saveData = { ...saveData, ...parsed };
+      }
+    } catch (e) {}
+  }
+
+  function writeSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+    updateHUD();
+  }
+
+  loadSave();
+
+  // =========================================================
+  // 2. CANVAS & RESPONSIVE VIEWPORT (PORTRAIT & LANDSCAPE)
+  // =========================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+  resizeCanvas();
+
+  // =========================================================
+  // 3. LEVEL GEOMETRY (SMOOTH ROUNDED 360° CLIMBABLE POLYGONS)
+  // =========================================================
+  function createRoundedBox(cx, cy, w, h, radius = 44, arcSegments = 6) {
+    const hw = w / 2;
+    const hh = h / 2;
+    const r = Math.min(radius, hw * 0.45, hh * 0.45);
+    const pts = [];
+
+    const corners = [
+      { x: cx + hw - r, y: cy - hh + r, startAngle: -Math.PI / 2, endAngle: 0 },
+      { x: cx + hw - r, y: cy + hh - r, startAngle: 0, endAngle: Math.PI / 2 },
+      { x: cx - hw + r, y: cy + hh - r, startAngle: Math.PI / 2, endAngle: Math.PI },
+      { x: cx - hw + r, y: cy - hh + r, startAngle: Math.PI, endAngle: Math.PI * 1.5 }
+    ];
+
+    for (const c of corners) {
+      for (let i = 0; i <= arcSegments; i++) {
+        const t = i / arcSegments;
+        const a = c.startAngle + (c.endAngle - c.startAngle) * t;
+        pts.push({
+          x: c.x + Math.cos(a) * r,
+          y: c.y + Math.sin(a) * r
+        });
+      }
+    }
+    return pts;
+  }
+
+  function createRoundedPolygon(cx, cy, radius, sides = 8, cornerBevel = 18) {
+    const raw = [];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
+      raw.push({ x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius });
+    }
+    const pts = [];
+    for (let i = 0; i < sides; i++) {
+      const prev = raw[(i - 1 + sides) % sides];
+      const curr = raw[i];
+      const next = raw[(i + 1) % sides];
+
+      const v1x = prev.x - curr.x;
+      const v1y = prev.y - curr.y;
+      const l1 = Math.hypot(v1x, v1y) || 1;
+
+      const v2x = next.x - curr.x;
+      const v2y = next.y - curr.y;
+      const l2 = Math.hypot(v2x, v2y) || 1;
+
+      const d = Math.min(cornerBevel, l1 * 0.3, l2 * 0.3);
+      const pStart = { x: curr.x + (v1x / l1) * d, y: curr.y + (v1y / l1) * d };
+      const pEnd   = { x: curr.x + (v2x / l2) * d, y: curr.y + (v2y / l2) * d };
+
+      const steps = 4;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const inv = 1 - t;
+        pts.push({
+          x: inv * inv * pStart.x + 2 * inv * t * curr.x + t * t * pEnd.x,
+          y: inv * inv * pStart.y + 2 * inv * t * curr.y + t * t * pEnd.y
+        });
+      }
+    }
+    return pts;
+  }
+
+  const LEVELS = [
+    {
+      id: 1,
+      name: '1. Gravity Loop Training',
+      bgTop: '#0f172a',
+      bgBottom: '#1e1b4b',
+      start: { x: 0, y: -150 },
+      goal: { x: 0, y: 185 },
+      solids: [
+        { pts: createRoundedBox(0, 0, 440, 260, 52), color: '#1e293b', stroke: '#38bdf8' },
+        { pts: createRoundedBox(520, -40, 240, 240, 46), color: '#1e293b', stroke: '#818cf8' }
+      ],
+      coins: [
+        { x: 140, y: -165 }, { x: 255, y: -60 }, { x: 255, y: 60 },
+        { x: 140, y: 165 }, { x: -140, y: 165 }, { x: -255, y: 0 },
+        { x: 520, y: -195 }, { x: 675, y: -40 }, { x: 520, y: 115 }
+      ],
+      diamonds: [
+        { x: 520, y: -235 }
+      ],
+      hazards: []
+    },
+    {
+      id: 2,
+      name: '2. Twin Orbit Pillars',
+      bgTop: '#09151e',
+      bgBottom: '#134e4a',
+      start: { x: -320, y: -160 },
+      goal: { x: 605, y: 0 },
+      solids: [
+        { pts: createRoundedBox(-320, 0, 260, 280, 48), color: '#132a3a', stroke: '#2dd4bf' },
+        { pts: createRoundedPolygon(80, -60, 145, 8, 24), color: '#132a3a', stroke: '#34d399' },
+        { pts: createRoundedBox(440, 0, 220, 360, 48), color: '#132a3a', stroke: '#fbbf24' }
+      ],
+      coins: [
+        { x: -155, y: -60 }, { x: -155, y: 60 }, { x: -320, y: 175 },
+        { x: 80, y: -235 }, { x: 245, y: -60 }, { x: 80, y: 115 },
+        { x: 440, y: -215 }, { x: 440, y: 215 }
+      ],
+      diamonds: [
+        { x: -320, y: 215 }, { x: 80, y: 150 }
+      ],
+      hazards: [
+        { x: -320, y: 140, r: 16 }
+      ]
+    },
+    {
+      id: 3,
+      name: '3. Inverted Citadel',
+      bgTop: '#1f1024',
+      bgBottom: '#3b0764',
+      start: { x: -450, y: -130 },
+      goal: { x: 560, y: -245 },
+      solids: [
+        { pts: createRoundedBox(-450, 0, 220, 220, 44), color: '#2e1065', stroke: '#c084fc' },
+        { pts: createRoundedBox(-80, -140, 320, 140, 40), color: '#2e1065', stroke: '#e879f9' },
+        { pts: createRoundedPolygon(220, 110, 130, 8, 22), color: '#2e1065', stroke: '#f472b6' },
+        { pts: createRoundedBox(560, -40, 200, 300, 44), color: '#2e1065', stroke: '#38bdf8' }
+      ],
+      coins: [
+        { x: -80, y: -240 }, { x: -80, y: -40 }, { x: 220, y: -55 },
+        { x: 380, y: 110 }, { x: 220, y: 270 }, { x: 425, y: -40 },
+        { x: 695, y: -40 }, { x: 560, y: 145 }
+      ],
+      diamonds: [
+        { x: -80, y: -35 }, { x: 695, y: 40 }
+      ],
+      hazards: [
+        { x: -160, y: -210, r: 16 },
+        { x: 220, y: 240, r: 16 }
+      ]
+    },
+    {
+      id: 4,
+      name: '4. Arachnid Spire',
+      bgTop: '#1c1917',
+      bgBottom: '#451a03',
+      start: { x: 0, y: 310 },
+      goal: { x: 0, y: -590 },
+      solids: [
+        { pts: createRoundedBox(0, 420, 340, 180, 44), color: '#292524', stroke: '#fb923c' },
+        { pts: createRoundedPolygon(-220, 120, 125, 8, 22), color: '#292524', stroke: '#facc15' },
+        { pts: createRoundedPolygon(220, -100, 125, 8, 22), color: '#292524', stroke: '#facc15' },
+        { pts: createRoundedBox(-160, -330, 240, 130, 38), color: '#292524', stroke: '#f87171' },
+        { pts: createRoundedBox(0, -480, 220, 110, 36), color: '#292524', stroke: '#34d399' }
+      ],
+      coins: [
+        { x: -200, y: 420 }, { x: 200, y: 420 }, { x: -375, y: 120 },
+        { x: -220, y: -35 }, { x: 375, y: -100 }, { x: 220, y: -255 },
+        { x: -160, y: -425 }, { x: -160, y: -235 }
+      ],
+      diamonds: [
+        { x: 0, y: 540 }, { x: -375, y: 120 }, { x: 375, y: -100 }
+      ],
+      hazards: [
+        { x: -65, y: 120, r: 16 },
+        { x: 65, y: -100, r: 16 }
+      ]
+    }
+  ];
+
+  // =========================================================
+  // 4. STICKMAN SPIDER + PROCEDURAL 8-LEG IK & WEB GRAPPLE
+  // =========================================================
+  let currentLevelData = null;
+  let flySpawnBase = { x: 0, y: 0 };
+  let levelCoins = [];
+  let levelDiamonds = [];
+  let particles = [];
+
+  const WEB_MAX_RANGE = 360;
+
+  const spider = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    nx: 0,
+    ny: -1,
+    smoothNx: 0,
+    smoothNy: -1,
+    grounded: false,
+    activeSolidIndex: -1,
+    ragdoll: false,
+    ragdollTimer: 0,
+    bodyAngle: 0,
+    angularVel: 0,
+    walkCycle: 0,
+    facing: 1,
+    legs: [],
+    web: {
+      active: false,
+      anchorX: 0,
+      anchorY: 0,
+      anchorNx: 0,
+      anchorNy: -1,
+      solidIndex: -1,
+      length: 0
+    },
+    webCandidate: null
+  };
+
+  const camera = {
+    x: 0,
+    y: 0,
+    angle: 0
+  };
+
+  function initSpiderLegs() {
+    spider.legs = [];
+    const legSpecs = [
+      { slot: -4, side: -1, idx: 0, offset: -36, phase: 0 },
+      { slot: -3, side: -1, idx: 1, offset: -27, phase: Math.PI },
+      { slot: -2, side: -1, idx: 2, offset: -18, phase: 0 },
+      { slot: -1, side: -1, idx: 3, offset:  -9, phase: Math.PI },
+      { slot:  1, side:  1, idx: 0, offset:   9, phase: 0 },
+      { slot:  2, side:  1, idx: 1, offset:  18, phase: Math.PI },
+      { slot:  3, side:  1, idx: 2, offset:  27, phase: 0 },
+      { slot:  4, side:  1, idx: 3, offset:  36, phase: Math.PI }
+    ];
+
+    for (const spec of legSpecs) {
+      spider.legs.push({
+        ...spec,
+        footX: spider.x + spec.offset,
+        footY: spider.y + spider.radius,
+        footNx: 0,
+        footNy: -1,
+        targetX: spider.x + spec.offset,
+        targetY: spider.y + spider.radius,
+        targetNx: 0,
+        targetNy: -1,
+        stepProgress: 1,
+        startX: spider.x + spec.offset,
+        startY: spider.y + spider.radius,
+        velX: 0,
+        velY: 0
+      });
+    }
+  }
+
+  function snapAllLegsToSurface() {
+    if (!currentLevelData) return;
+    const realTy = spider.nx;
+    const realTx = -spider.ny;
+
+    for (const leg of spider.legs) {
+      const contactX = spider.x - spider.nx * spider.radius;
+      const contactY = spider.y - spider.ny * spider.radius;
+      const pt = walkAlongSolidSurface(
+        spider.activeSolidIndex,
+        contactX,
+        contactY,
+        realTx,
+        realTy,
+        leg.offset
+      );
+      if (pt) {
+        leg.footX = pt.x;
+        leg.footY = pt.y;
+        leg.footNx = pt.nx;
+        leg.footNy = pt.ny;
+        leg.targetX = pt.x;
+        leg.targetY = pt.y;
+        leg.targetNx = pt.nx;
+        leg.targetNy = pt.ny;
+        leg.stepProgress = 1;
+      }
+    }
+  }
+
+  function releaseWeb() {
+    spider.web.active = false;
+  }
+
+  function isPointInsidePolygon(px, py, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, yi = pts[i].y;
+      const xj = pts[j].x, yj = pts[j].y;
+      const intersect = ((yi > py) !== (yj > py)) &&
+        (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.00001) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function resolveOutsideSolids(x, y, minClearance = 46) {
+    let fx = x;
+    let fy = y;
+    for (let iter = 0; iter < 6; iter++) {
+      let moved = false;
+      for (const solid of currentLevelData.solids) {
+        const inside = isPointInsidePolygon(fx, fy, solid.pts);
+        let bestCp = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < solid.pts.length; i++) {
+          const a = solid.pts[i];
+          const b = solid.pts[(i + 1) % solid.pts.length];
+          const cp = closestPointOnSegment(fx, fy, a.x, a.y, b.x, b.y);
+          const d = Math.hypot(fx - cp.x, fy - cp.y);
+          if (d < bestDist) {
+            bestDist = d;
+            const ex = b.x - a.x;
+            const ey = b.y - a.y;
+            const elen = Math.hypot(ex, ey) || 1;
+            bestCp = { x: cp.x, y: cp.y, nx: ey / elen, ny: -ex / elen };
+          }
+        }
+        if (bestCp && (inside || bestDist < minClearance)) {
+          fx = bestCp.x + bestCp.nx * minClearance;
+          fy = bestCp.y + bestCp.ny * minClearance;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return { x: fx, y: fy };
+  }
+
+  function loadLevel(lvlNum) {
+    const template = LEVELS[(lvlNum - 1) % LEVELS.length];
+    currentLevelData = template;
+    saveData.currentLevel = lvlNum;
+    writeSave();
+
+    // Guarantee the fly always spawns outside every solid block with full hover clearance
+    flySpawnBase = resolveOutsideSolids(template.goal.x, template.goal.y, 48);
+
+    spider.x = template.start.x;
+    spider.y = template.start.y;
+    spider.vx = 0;
+    spider.vy = 0;
+    spider.nx = 0;
+    spider.ny = -1;
+    spider.smoothNx = 0;
+    spider.smoothNy = -1;
+    spider.grounded = false;
+    spider.activeSolidIndex = -1;
+    spider.ragdoll = false;
+    spider.ragdollTimer = 0;
+    spider.bodyAngle = 0;
+    spider.angularVel = 0;
+    spider.web.active = false;
+    spider.webCandidate = null;
+
+    camera.x = spider.x;
+    camera.y = spider.y;
+    camera.angle = 0;
+
+    levelCoins = template.coins.map(c => ({ ...c, collected: false, bob: Math.random() * Math.PI * 2 }));
+    levelDiamonds = template.diamonds.map(d => ({ ...d, collected: false, bob: Math.random() * Math.PI * 2 }));
+    particles = [];
+    initSpiderLegs();
+    showToast(`Entered ${template.name} — Catch the Fly!`);
+  }
+
+  // =========================================================
+  // 5. GEOMETRY, TRUE RADIAL CORNER COLLISION & PERIMETER WALKING
+  // =========================================================
+  function closestPointOnSegment(px, py, ax, ay, bx, by) {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby;
+    let t = 0;
+    if (lenSq > 0.0001) {
+      t = ((px - ax) * abx + (py - ay) * aby) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+    }
+    return {
+      x: ax + abx * t,
+      y: ay + aby * t,
+      t
+    };
+  }
+
+  function findClosestSurfacePoint(px, py, maxRange, preferredSolidIndex = -1) {
+    let best = null;
+    let bestDist = maxRange;
+
+    for (let sIdx = 0; sIdx < currentLevelData.solids.length; sIdx++) {
+      if (preferredSolidIndex !== -1 && sIdx !== preferredSolidIndex) continue;
+      const solid = currentLevelData.solids[sIdx];
+      const pts = solid.pts;
+
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const cp = closestPointOnSegment(px, py, a.x, a.y, b.x, b.y);
+        const dx = px - cp.x;
+        const dy = py - cp.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < bestDist) {
+          const ex = b.x - a.x;
+          const ey = b.y - a.y;
+          const elen = Math.hypot(ex, ey) || 1;
+          let nx = ey / elen;
+          let ny = -ex / elen;
+
+          if ((cp.t <= 0.0001 || cp.t >= 0.9999) && dist > 0.001) {
+            nx = dx / dist;
+            ny = dy / dist;
+          }
+
+          bestDist = dist;
+          best = {
+            x: cp.x,
+            y: cp.y,
+            dist,
+            nx,
+            ny,
+            solidIndex: sIdx,
+            edgeIndex: i,
+            t: cp.t
+          };
+        }
+      }
+    }
+    return best;
+  }
+
+  function walkAlongSolidSurface(solidIndex, originX, originY, refTx, refTy, signedDist) {
+    if (solidIndex < 0 || solidIndex >= currentLevelData.solids.length) return null;
+    const pts = currentLevelData.solids[solidIndex].pts;
+    const n = pts.length;
+    if (n < 2) return null;
+
+    let bestEdge = 0;
+    let bestT = 0;
+    let bestDist = Infinity;
+
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      const cp = closestPointOnSegment(originX, originY, a.x, a.y, b.x, b.y);
+      const d = Math.hypot(originX - cp.x, originY - cp.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestEdge = i;
+        bestT = cp.t;
+      }
+    }
+
+    const ea = pts[bestEdge];
+    const eb = pts[(bestEdge + 1) % n];
+    const edgeDx = eb.x - ea.x;
+    const edgeDy = eb.y - ea.y;
+    const edgeLen = Math.hypot(edgeDx, edgeDy) || 1;
+    const dirSign = ((edgeDx / edgeLen) * refTx + (edgeDy / edgeLen) * refTy) >= 0 ? 1 : -1;
+
+    let remaining = Math.abs(signedDist);
+    const stepDir = (signedDist >= 0 ? 1 : -1) * dirSign;
+
+    let edgeIdx = bestEdge;
+    let curX = ea.x + edgeDx * bestT;
+    let curY = ea.y + edgeDy * bestT;
+
+    for (let iter = 0; iter < n + 4; iter++) {
+      const p1 = pts[edgeIdx];
+      const p2 = pts[(edgeIdx + 1) % n];
+      const segX = p2.x - p1.x;
+      const segY = p2.y - p1.y;
+      const segLen = Math.hypot(segX, segY) || 1;
+      const outNx = segY / segLen;
+      const outNy = -segX / segLen;
+
+      if (stepDir > 0) {
+        const distToEnd = Math.hypot(p2.x - curX, p2.y - curY);
+        if (remaining <= distToEnd || distToEnd < 0.0001) {
+          const frac = distToEnd > 0.0001 ? remaining / distToEnd : 0;
+          return {
+            x: curX + (p2.x - curX) * frac,
+            y: curY + (p2.y - curY) * frac,
+            nx: outNx,
+            ny: outNy
+          };
+        }
+        remaining -= distToEnd;
+        edgeIdx = (edgeIdx + 1) % n;
+        curX = pts[edgeIdx].x;
+        curY = pts[edgeIdx].y;
+      } else {
+        const distToStart = Math.hypot(curX - p1.x, curY - p1.y);
+        if (remaining <= distToStart || distToStart < 0.0001) {
+          const frac = distToStart > 0.0001 ? remaining / distToStart : 0;
+          return {
+            x: curX + (p1.x - curX) * frac,
+            y: curY + (p1.y - curY) * frac,
+            nx: outNx,
+            ny: outNy
+          };
+        }
+        remaining -= distToStart;
+        edgeIdx = (edgeIdx - 1 + n) % n;
+        curX = pts[(edgeIdx + 1) % n].x;
+        curY = pts[(edgeIdx + 1) % n].y;
+      }
+    }
+
+    return { x: curX, y: curY, nx: spider.nx, ny: spider.ny };
+  }
+
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 140;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+        color,
+        size: 3 + Math.random() * 3
+      });
+    }
+  }
+
+  // =========================================================
+  // 6. INPUT HANDLING (TOUCH + KEYBOARD + MID-AIR WEB SHOOTING)
+  // =========================================================
+  const input = { left: false, right: false, jump: false };
+
+  function triggerJump() {
+    if (spider.ragdoll) {
+      spider.ragdoll = false;
+      releaseWeb();
+      spider.vy = -175;
+      return;
+    }
+
+    if (spider.grounded) {
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const tx = -spider.ny;
+      const ty = spider.nx;
+
+      spider.grounded = false;
+      spider.activeSolidIndex = -1;
+      releaseWeb();
+
+      const jumpPower = 285;
+      const directionalBoost = moveDir * 35;
+      spider.vx += spider.nx * jumpPower + tx * directionalBoost;
+      spider.vy += spider.ny * jumpPower + ty * directionalBoost;
+      spawnParticles(spider.x - spider.nx * 14, spider.y - spider.ny * 14, '#38bdf8', 7);
+    } else if (spider.web.active) {
+      releaseWeb();
+      spider.vy -= 140;
+      spawnParticles(spider.x, spider.y, '#e0f2fe', 6);
+    } else {
+      const target = findClosestSurfacePoint(spider.x, spider.y, WEB_MAX_RANGE);
+      if (target) {
+        spider.web.active = true;
+        spider.web.anchorX = target.x;
+        spider.web.anchorY = target.y;
+        spider.web.anchorNx = target.nx;
+        spider.web.anchorNy = target.ny;
+        spider.web.solidIndex = target.solidIndex;
+        spider.web.length = Math.max(24, target.dist * 0.88);
+        spawnParticles(target.x, target.y, '#e0f2fe', 10);
+      } else {
+        spawnParticles(spider.x, spider.y, '#64748b', 5);
+      }
+    }
+  }
+
+  function triggerRagdoll() {
+    spider.ragdoll = !spider.ragdoll;
+    if (spider.ragdoll) {
+      spider.grounded = false;
+      spider.activeSolidIndex = -1;
+      releaseWeb();
+      spider.ragdollTimer = 2.6;
+      spider.angularVel = (Math.random() > 0.5 ? 1 : -1) * 9;
+      spider.vy -= 95;
+      for (const leg of spider.legs) {
+        leg.velX = (Math.random() - 0.5) * 260;
+        leg.velY = -90 - Math.random() * 110;
+      }
+      showToast('Ragdoll Flop Activated!');
+    } else {
+      showToast('Spider Recovered!');
+    }
+  }
+
+  function bindTouchButton(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    const start = (e) => {
+      e.preventDefault();
+      el.classList.add('active');
+      onDown();
+    };
+    const end = (e) => {
+      e.preventDefault();
+      el.classList.remove('active');
+      if (onUp) onUp();
+    };
+    el.addEventListener('touchstart', start, { passive: false });
+    el.addEventListener('touchend', end, { passive: false });
+    el.addEventListener('touchcancel', end, { passive: false });
+    el.addEventListener('mousedown', start);
+    window.addEventListener('mouseup', () => {
+      if (el.classList.contains('active')) {
+        el.classList.remove('active');
+        if (onUp) onUp();
+      }
+    });
+  }
+
+  bindTouchButton('btn-left', () => { input.left = true; }, () => { input.left = false; });
+  bindTouchButton('btn-right', () => { input.right = true; }, () => { input.right = false; });
+  bindTouchButton('btn-jump', () => { triggerJump(); });
+  bindTouchButton('btn-ragdoll', () => { triggerRagdoll(); });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') triggerJump();
+    if (e.code === 'KeyR' || e.code === 'KeyF') triggerRagdoll();
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+  });
+
+  // =========================================================
+  // 7. SUB-STEPPED 360° SURFACE CLIMBING, WEB SWING & LEG IK
+  // =========================================================
+  function lerpAngle(a, b, t) {
+    let diff = b - a;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    return a + diff * t;
+  }
+
+  function updateJumpButtonUI() {
+    const jumpBtn = document.getElementById('btn-jump');
+    if (!jumpBtn) return;
+    if (!spider.grounded && !spider.ragdoll) {
+      if (spider.web.active) {
+        jumpBtn.textContent = 'LET GO';
+        jumpBtn.classList.add('web-ready');
+      } else if (spider.webCandidate) {
+        jumpBtn.textContent = 'WEB';
+        jumpBtn.classList.add('web-ready');
+      } else {
+        jumpBtn.textContent = 'JUMP';
+        jumpBtn.classList.remove('web-ready');
+      }
+    } else {
+      jumpBtn.textContent = 'JUMP';
+      jumpBtn.classList.remove('web-ready');
+    }
+  }
+
+  function getFlyCurrentPosition() {
+    const t = performance.now() * 0.0035;
+    return {
+      x: flySpawnBase.x + Math.cos(t * 1.1) * 14,
+      y: flySpawnBase.y + Math.sin(t * 1.7) * 10
+    };
+  }
+
+  function updatePhysics(dt) {
+    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (moveDir !== 0) spider.facing = moveDir;
+
+    if (spider.ragdoll) {
+      spider.webCandidate = null;
+      spider.ragdollTimer -= dt;
+      spider.vy = Math.min(200, spider.vy + 250 * dt);
+      spider.vx += moveDir * 320 * dt;
+      spider.vx *= 0.996;
+      spider.x += spider.vx * dt;
+      spider.y += spider.vy * dt;
+      spider.bodyAngle += spider.angularVel * dt;
+      spider.angularVel *= 0.985;
+
+      const hit = findClosestSurfacePoint(spider.x, spider.y, spider.radius + 4);
+      if (hit && hit.dist < spider.radius) {
+        spider.x = hit.x + hit.nx * spider.radius;
+        spider.y = hit.y + hit.ny * spider.radius;
+        const vn = spider.vx * hit.nx + spider.vy * hit.ny;
+        if (vn < 0) {
+          spider.vx -= 1.45 * vn * hit.nx;
+          spider.vy -= 1.45 * vn * hit.ny;
+          spider.vx *= 0.85;
+          spider.vy *= 0.85;
+          spider.angularVel = (spider.vx * -hit.ny + spider.vy * hit.nx) * 0.04;
+        }
+      }
+
+      for (let i = 0; i < spider.legs.length; i++) {
+        const leg = spider.legs[i];
+        leg.velY += 260 * dt;
+        leg.footX += leg.velX * dt;
+        leg.footY += leg.velY * dt;
+        const anchorAng = spider.bodyAngle + (leg.side * 0.8) + (leg.idx - 1.5) * 0.35;
+        const maxLen = 44;
+        const dx = leg.footX - spider.x;
+        const dy = leg.footY - spider.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > maxLen) {
+          leg.footX = spider.x + (dx / d) * maxLen;
+          leg.footY = spider.y + (dy / d) * maxLen;
+          leg.velX *= 0.6;
+          leg.velY *= 0.6;
+        }
+        leg.velX += Math.cos(anchorAng) * 140 * dt;
+        leg.footNx = Math.cos(spider.bodyAngle - Math.PI / 2);
+        leg.footNy = Math.sin(spider.bodyAngle - Math.PI / 2);
+      }
+
+      if (spider.ragdollTimer <= 0) {
+        spider.ragdoll = false;
+      }
+    } else {
+      const SUBSTEPS = 4;
+      const subDt = dt / SUBSTEPS;
+
+      for (let step = 0; step < SUBSTEPS; step++) {
+        const surfaceProbe = findClosestSurfacePoint(
+          spider.x,
+          spider.y,
+          spider.radius + 20,
+          spider.grounded ? spider.activeSolidIndex : -1
+        );
+        const movingAwayFromSurface = surfaceProbe
+          ? (spider.vx * surfaceProbe.nx + spider.vy * surfaceProbe.ny) > 70
+          : true;
+
+        if (!spider.web.active && surfaceProbe && (spider.grounded || !movingAwayFromSurface)) {
+          const justLanded = !spider.grounded;
+          spider.grounded = true;
+          spider.activeSolidIndex = surfaceProbe.solidIndex;
+          spider.nx = surfaceProbe.nx;
+          spider.ny = surfaceProbe.ny;
+
+          const tx = -spider.ny;
+          const ty = spider.nx;
+
+          const climbSpeed = 245;
+          const targetSpeed = moveDir * climbSpeed;
+          const currentTangentSpeed = spider.vx * tx + spider.vy * ty;
+          const blendedSpeed = currentTangentSpeed + (targetSpeed - currentTangentSpeed) * Math.min(1, subDt * 22);
+
+          spider.vx = tx * blendedSpeed;
+          spider.vy = ty * blendedSpeed;
+
+          spider.x += spider.vx * subDt;
+          spider.y += spider.vy * subDt;
+
+          const postHit = findClosestSurfacePoint(
+            spider.x,
+            spider.y,
+            spider.radius + 32,
+            spider.activeSolidIndex
+          );
+          if (postHit) {
+            spider.nx = postHit.nx;
+            spider.ny = postHit.ny;
+            spider.x = postHit.x + spider.nx * spider.radius;
+            spider.y = postHit.y + spider.ny * spider.radius;
+          }
+
+          if (justLanded) {
+            snapAllLegsToSurface();
+          }
+
+          if (Math.abs(blendedSpeed) > 8) {
+            spider.walkCycle += Math.abs(blendedSpeed) * subDt * 0.09;
+          }
+        } else {
+          // Airborne: extra-slow fall speed + preserved directional jump inertia!
+          spider.grounded = false;
+          spider.activeSolidIndex = -1;
+
+          if (spider.web.active) {
+            const toAnchorX = spider.web.anchorX - spider.x;
+            const toAnchorY = spider.web.anchorY - spider.y;
+            const dist = Math.hypot(toAnchorX, toAnchorY) || 1;
+            const dirX = toAnchorX / dist;
+            const dirY = toAnchorY / dist;
+
+            spider.web.length = Math.max(spider.radius + 6, spider.web.length - 190 * subDt);
+
+            const perpX = -dirY;
+            const perpY = dirX;
+            spider.vy += 260 * subDt;
+            spider.vx += (perpX * moveDir * 480 + dirX * 260) * subDt;
+            spider.vy += (perpY * moveDir * 480 + dirY * 260) * subDt;
+
+            spider.vx *= Math.pow(0.995, 1 / SUBSTEPS);
+            spider.vy *= Math.pow(0.995, 1 / SUBSTEPS);
+
+            spider.x += spider.vx * subDt;
+            spider.y += spider.vy * subDt;
+
+            const postDx = spider.x - spider.web.anchorX;
+            const postDy = spider.y - spider.web.anchorY;
+            const postDist = Math.hypot(postDx, postDy) || 1;
+            if (postDist > spider.web.length) {
+              const rnx = postDx / postDist;
+              const rny = postDy / postDist;
+              spider.x = spider.web.anchorX + rnx * spider.web.length;
+              spider.y = spider.web.anchorY + rny * spider.web.length;
+
+              const radialVel = spider.vx * rnx + spider.vy * rny;
+              if (radialVel > 0) {
+                spider.vx -= radialVel * rnx;
+                spider.vy -= radialVel * rny;
+              }
+            }
+
+            spider.nx = spider.nx * 0.9 + (-dirX) * 0.1;
+            spider.ny = spider.ny * 0.9 + (-dirY) * 0.1;
+            const nlen = Math.hypot(spider.nx, spider.ny) || 1;
+            spider.nx /= nlen;
+            spider.ny /= nlen;
+          } else {
+            const screenRightX = Math.cos(-camera.angle);
+            const screenRightY = Math.sin(-camera.angle);
+            const maxAirSteerSpeed = 285;
+
+            if (moveDir !== 0) {
+              const currentScreenVx = spider.vx * screenRightX + spider.vy * screenRightY;
+              const movingSameWay = (moveDir > 0 && currentScreenVx >= maxAirSteerSpeed) ||
+                                    (moveDir < 0 && currentScreenVx <= -maxAirSteerSpeed);
+              if (!movingSameWay) {
+                const targetScreenVx = moveDir * maxAirSteerSpeed;
+                const deltaV = (targetScreenVx - currentScreenVx) * Math.min(1, subDt * 8.5);
+                spider.vx += screenRightX * deltaV;
+                spider.vy += screenRightY * deltaV;
+              } else {
+                spider.vx *= Math.pow(0.997, subDt * 60);
+              }
+            } else {
+              spider.vx *= Math.pow(0.996, subDt * 60);
+            }
+
+            spider.vy = Math.min(180, spider.vy + 240 * subDt);
+
+            spider.x += spider.vx * subDt;
+            spider.y += spider.vy * subDt;
+
+            const velTilt = Math.max(-0.28, Math.min(0.28, spider.vx / 900));
+            const tiltTargetNy = -1;
+            const tLen = Math.hypot(velTilt, tiltTargetNy);
+            spider.nx += ((velTilt / tLen) - spider.nx) * Math.min(1, subDt * 3.5);
+            spider.ny += ((tiltTargetNy / tLen) - spider.ny) * Math.min(1, subDt * 3.5);
+            const nlen = Math.hypot(spider.nx, spider.ny) || 1;
+            spider.nx /= nlen;
+            spider.ny /= nlen;
+          }
+
+          const airHit = findClosestSurfacePoint(spider.x, spider.y, spider.radius);
+          if (airHit) {
+            spider.grounded = true;
+            spider.activeSolidIndex = airHit.solidIndex;
+            spider.nx = airHit.nx;
+            spider.ny = airHit.ny;
+            spider.x = airHit.x + spider.nx * spider.radius;
+            spider.y = airHit.y + spider.ny * spider.radius;
+            spider.vx = 0;
+            spider.vy = 0;
+            releaseWeb();
+            snapAllLegsToSurface();
+          }
+        }
+      }
+
+      if (!spider.grounded && !spider.web.active) {
+        spider.webCandidate = findClosestSurfacePoint(spider.x, spider.y, WEB_MAX_RANGE);
+      } else {
+        spider.webCandidate = null;
+      }
+
+      spider.smoothNx += (spider.nx - spider.smoothNx) * Math.min(1, dt * 14);
+      spider.smoothNy += (spider.ny - spider.smoothNy) * Math.min(1, dt * 14);
+      const snLen = Math.hypot(spider.smoothNx, spider.smoothNy) || 1;
+      spider.smoothNx /= snLen;
+      spider.smoothNy /= snLen;
+
+      spider.bodyAngle = Math.atan2(spider.smoothNy, spider.smoothNx) + Math.PI / 2;
+
+      // =====================================================
+      // NON-TANGLING PERIMETER-ORDERED 8-LEG IK SOLVER
+      // =====================================================
+      const tx = -spider.nx;
+      const ty = spider.nx;
+      const currentSpeed = Math.hypot(spider.vx, spider.vy);
+      const isMoving = spider.grounded && currentSpeed > 12;
+
+      if (spider.grounded) {
+        const contactX = spider.x - spider.nx * spider.radius;
+        const contactY = spider.y - spider.ny * spider.radius;
+
+        for (let i = 0; i < spider.legs.length; i++) {
+          const leg = spider.legs[i];
+
+          const gaitSwing = isMoving
+            ? Math.sin(spider.walkCycle + leg.phase) * 4.2
+            : 0;
+          const desiredArcDist = leg.offset + gaitSwing;
+
+          const surfaceTarget = walkAlongSolidSurface(
+            spider.activeSolidIndex,
+            contactX,
+            contactY,
+            tx,
+            ty,
+            desiredArcDist
+          );
+
+          const desiredX = surfaceTarget ? surfaceTarget.x : (contactX + tx * desiredArcDist);
+          const desiredY = surfaceTarget ? surfaceTarget.y : (contactY + ty * desiredArcDist);
+          const desiredNx = surfaceTarget ? surfaceTarget.nx : spider.nx;
+          const desiredNy = surfaceTarget ? surfaceTarget.ny : spider.ny;
+
+          const drift = Math.hypot(leg.footX - desiredX, leg.footY - desiredY);
+          const maxLegReach = 54;
+          const hipDist = Math.hypot(leg.footX - spider.x, leg.footY - spider.y);
+
+          if ((drift > 13 || hipDist > maxLegReach) && leg.stepProgress >= 1) {
+            leg.startX = leg.footX;
+            leg.startY = leg.footY;
+            leg.targetX = desiredX;
+            leg.targetY = desiredY;
+            leg.targetNx = desiredNx;
+            leg.targetNy = desiredNy;
+            leg.stepProgress = 0;
+          }
+
+          if (leg.stepProgress < 1) {
+            leg.targetX = desiredX;
+            leg.targetY = desiredY;
+            leg.targetNx = desiredNx;
+            leg.targetNy = desiredNy;
+
+            leg.stepProgress = Math.min(1, leg.stepProgress + dt * 18);
+            const t = leg.stepProgress;
+            const lift = Math.sin(t * Math.PI) * 9;
+            leg.footX = leg.startX + (leg.targetX - leg.startX) * t + desiredNx * lift;
+            leg.footY = leg.startY + (leg.targetY - leg.startY) * t + desiredNy * lift;
+            leg.footNx = desiredNx;
+            leg.footNy = desiredNy;
+          } else if (hipDist > maxLegReach) {
+            leg.footX += (desiredX - leg.footX) * Math.min(1, dt * 20);
+            leg.footY += (desiredY - leg.footY) * Math.min(1, dt * 20);
+            leg.footNx = desiredNx;
+            leg.footNy = desiredNy;
+          }
+        }
+      } else {
+        for (let i = 0; i < spider.legs.length; i++) {
+          const leg = spider.legs[i];
+          const spreadX = leg.offset * 1.15;
+          const tuckY = -16 - Math.abs(leg.slot) * 1.5 - Math.min(10, spider.vy * 0.015);
+          const desiredX = spider.x + tx * spreadX + spider.nx * tuckY;
+          const desiredY = spider.y + ty * spreadX + spider.ny * tuckY;
+
+          leg.stepProgress = 1;
+          leg.footX += (desiredX - leg.footX) * Math.min(1, dt * 14);
+          leg.footY += (desiredY - leg.footY) * Math.min(1, dt * 14);
+          leg.footNx = spider.nx;
+          leg.footNy = spider.ny;
+        }
+      }
+    }
+
+    updateJumpButtonUI();
+
+    const targetCamAngle = -spider.bodyAngle;
+    camera.angle = lerpAngle(camera.angle, targetCamAngle, Math.min(1, dt * 10));
+    camera.x += (spider.x - camera.x) * Math.min(1, dt * 12);
+    camera.y += (spider.y - camera.y) * Math.min(1, dt * 12);
+
+    if (Math.hypot(spider.x, spider.y) > 2200) {
+      showToast('Fell into the abyss! Respawning...');
+      loadLevel(saveData.currentLevel);
+      return;
+    }
+
+    // Check Hazards
+    for (const h of currentLevelData.hazards) {
+      if (Math.hypot(spider.x - h.x, spider.y - h.y) < spider.radius + h.r) {
+        if (!spider.ragdoll) {
+          spider.ragdoll = true;
+          spider.grounded = false;
+          spider.activeSolidIndex = -1;
+          releaseWeb();
+          spider.ragdollTimer = 1.6;
+          spider.vx = spider.nx * 210;
+          spider.vy = spider.ny * 210;
+          spider.angularVel = 12;
+          spawnParticles(spider.x, spider.y, '#f43f5e', 14);
+          showToast('Ouch! Ragdoll bounce!');
+        }
+      }
+    }
+
+    // Collect Coins
+    for (const c of levelCoins) {
+      c.bob += dt * 4;
+      if (!c.collected && Math.hypot(spider.x - c.x, spider.y - c.y) < spider.radius + 18) {
+        c.collected = true;
+        saveData.coins += 15;
+        writeSave();
+        spawnParticles(c.x, c.y, '#fbbf24', 10);
+      }
+    }
+
+    // Collect Diamonds
+    for (const d of levelDiamonds) {
+      d.bob += dt * 3.5;
+      if (!d.collected && Math.hypot(spider.x - d.x, spider.y - d.y) < spider.radius + 20) {
+        d.collected = true;
+        saveData.diamonds += 2;
+        writeSave();
+        spawnParticles(d.x, d.y, '#38bdf8', 16);
+        showToast('+2 Diamonds Collected! 💎');
+      }
+    }
+
+    // Check Catching the Fly Goal!
+    const flyPos = getFlyCurrentPosition();
+    if (Math.hypot(spider.x - flyPos.x, spider.y - flyPos.y) < spider.radius + 28) {
+      const rewardCoins = 50 + saveData.currentLevel * 25;
+      saveData.coins += rewardCoins;
+      if (saveData.currentLevel >= saveData.unlockedLevel) {
+        saveData.unlockedLevel = Math.min(LEVELS.length, saveData.currentLevel + 1);
+      }
+      const nextLvl = (saveData.currentLevel % LEVELS.length) + 1;
+      writeSave();
+      spawnParticles(flyPos.x, flyPos.y, '#34d399', 26);
+      spawnParticles(flyPos.x, flyPos.y, '#fef08a', 14);
+      showToast(`Caught the Fly! +${rewardCoins} Coins! 🪰🎉`);
+      loadLevel(nextLvl);
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  // =========================================================
+  // 8. RENDERING (ROTATING WORLD + FLY GOAL + 8-LEG SPIDER)
+  // =========================================================
+  function getEquippedColorObj() {
+    return COLORS.find(c => c.id === saveData.equippedColor) || COLORS[0];
+  }
+
+  function render() {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+    bgGrad.addColorStop(0, currentLevelData.bgTop);
+    bgGrad.addColorStop(1, currentLevelData.bgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle parallax web grid in background that rotates with camera
+    ctx.save();
+    ctx.translate(viewW / 2, viewH / 2);
+    ctx.rotate(camera.angle * 0.35);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    const maxR = Math.max(viewW, viewH);
+    for (let r = 80; r < maxR; r += 90) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * maxR, Math.sin(a) * maxR);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // World Space Camera Transform (rotates the world around the spider!)
+    ctx.save();
+    ctx.translate(viewW / 2, viewH * 0.52);
+    ctx.rotate(camera.angle);
+    ctx.translate(-camera.x, -camera.y);
+
+    // Draw Climbable Solids
+    for (const solid of currentLevelData.solids) {
+      ctx.beginPath();
+      solid.pts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = solid.color;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = solid.stroke;
+      ctx.stroke();
+    }
+
+    // Draw Target Reticle on closest surface when in mid-air & in range
+    if (spider.webCandidate && !spider.web.active && !spider.grounded) {
+      const cand = spider.webCandidate;
+      ctx.save();
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(spider.x, spider.y);
+      ctx.lineTo(cand.x, cand.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(cand.x, cand.y, 9, 0, Math.PI * 2);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Active Silk Web Line when swinging/reeling
+    if (spider.web.active) {
+      ctx.save();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(spider.x, spider.y);
+      ctx.lineTo(spider.web.anchorX, spider.web.anchorY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(spider.web.anchorX, spider.web.anchorY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Fluttering Fly Goal at the end of the round!
+    const flyPos = getFlyCurrentPosition();
+    const now = performance.now();
+    const wingFlap = Math.sin(now * 0.045) * 0.55;
+    const auraRadius = 26 + Math.sin(now * 0.007) * 4;
+
+    ctx.save();
+    ctx.translate(flyPos.x, flyPos.y);
+    ctx.rotate(-camera.angle);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.8)';
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 1.2;
+
+    // Left wing
+    ctx.save();
+    ctx.translate(-3, -3);
+    ctx.rotate(-0.5 + wingFlap);
+    ctx.beginPath();
+    ctx.ellipse(-7, -3, 9, 4.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Right wing
+    ctx.save();
+    ctx.translate(3, -3);
+    ctx.rotate(0.5 - wingFlap);
+    ctx.beginPath();
+    ctx.ellipse(7, -3, 9, 4.5, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Fly abdomen & thorax
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 6.5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fly stripes
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-5, 2);
+    ctx.lineTo(5, 2);
+    ctx.moveTo(-4, 6);
+    ctx.lineTo(4, 6);
+    ctx.stroke();
+
+    // Fly head & big red compound eyes
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, -5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(-2.5, -6.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(2.5, -6.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('CATCH!', 0, 22);
+    ctx.restore();
+
+    // Draw Hazards
+    for (const h of currentLevelData.hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const rad = i % 2 === 0 ? h.r + 4 : h.r - 5;
+        const a = (i / 12) * Math.PI * 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Collectible Coins
+    for (const c of levelCoins) {
+      if (c.collected) continue;
+      const offset = Math.sin(c.bob) * 4;
+      ctx.save();
+      ctx.translate(c.x, c.y + offset);
+      ctx.rotate(-camera.angle);
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fef08a';
+      ctx.stroke();
+      ctx.fillStyle = '#78350f';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('$', 0, 4);
+      ctx.restore();
+    }
+
+    // Draw Collectible Diamonds
+    for (const d of levelDiamonds) {
+      if (d.collected) continue;
+      const offset = Math.sin(d.bob) * 5;
+      ctx.save();
+      ctx.translate(d.x, d.y + offset);
+      ctx.rotate(-camera.angle);
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(0, 13);
+      ctx.lineTo(-11, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw 8 Stickman Spider Legs
+    const activeColor = getEquippedColorObj();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const bodyTx = -spider.smoothNy;
+    const bodyTy = spider.smoothNx;
+
+    for (const leg of spider.legs) {
+      const hipOffset = leg.slot * 2.2;
+      const hipX = spider.x + bodyTx * hipOffset;
+      const hipY = spider.y + bodyTy * hipOffset;
+
+      const kneeOutward = leg.side * (6 + leg.idx * 2.2);
+      const kneeLift = 14 + (3 - leg.idx) * 2.5;
+      const midX = (hipX + leg.footX) * 0.5 + bodyTx * kneeOutward + spider.smoothNx * kneeLift;
+      const midY = (hipY + leg.footY) * 0.5 + bodyTy * kneeOutward + spider.smoothNy * kneeLift;
+
+      ctx.strokeStyle = activeColor.hex;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(leg.footX, leg.footY);
+      ctx.stroke();
+
+      ctx.fillStyle = activeColor.glow;
+      ctx.beginPath();
+      ctx.arc(midX, midY, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw Stickman Spider Body & Cosmetics
+    ctx.save();
+    ctx.translate(spider.x, spider.y);
+    ctx.rotate(spider.bodyAngle);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = activeColor.hex;
+    ctx.lineWidth = 3.5;
+
+    ctx.beginPath();
+    ctx.ellipse(-spider.facing * 10, -2, 11, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(spider.facing * 4, -2, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = saveData.equippedSkin === 's_cyber' ? '#22d3ee' : '#ffffff';
+    const eyeDir = spider.facing;
+    ctx.beginPath();
+    ctx.arc(eyeDir * 8, -4, 3, 0, Math.PI * 2);
+    ctx.arc(eyeDir * 3, -5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const skin = saveData.equippedSkin;
+    if (skin === 's_tophat') {
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(eyeDir * 4 - 9, -15, 18, 3);
+      ctx.fillRect(eyeDir * 4 - 6, -26, 12, 11);
+      ctx.strokeRect(eyeDir * 4 - 6, -26, 12, 11);
+    } else if (skin === 's_ninja') {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(eyeDir * 4 - 10, -9, 20, 4);
+      ctx.beginPath();
+      ctx.moveTo(-eyeDir * 6, -7);
+      ctx.lineTo(-eyeDir * 18, -12);
+      ctx.lineTo(-eyeDir * 16, -4);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skin === 's_cyber') {
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(eyeDir * 2, -7, eyeDir * 11, 5);
+    } else if (skin === 's_crown') {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(eyeDir * 4 - 8, -12);
+      ctx.lineTo(eyeDir * 4 - 8, -21);
+      ctx.lineTo(eyeDir * 4 - 3, -16);
+      ctx.lineTo(eyeDir * 4, -23);
+      ctx.lineTo(eyeDir * 4 + 3, -16);
+      ctx.lineTo(eyeDir * 4 + 8, -21);
+      ctx.lineTo(eyeDir * 4 + 8, -12);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Draw Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // =========================================================
+  // 9. SHOP, CRATES, GIFTS & UI MODALS
+  // =========================================================
+  let toastTimeout = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function updateHUD() {
+    document.getElementById('level-pill').textContent = `🕸️ Lvl ${saveData.currentLevel}`;
+    document.getElementById('coin-count').textContent = saveData.coins;
+    document.getElementById('diamond-count').textContent = saveData.diamonds;
+  }
+
+  let activeShopTab = 'crates';
+  const shopModal = document.getElementById('shop-modal');
+  const levelModal = document.getElementById('level-modal');
+
+  document.getElementById('btn-shop').addEventListener('click', () => {
+    shopModal.classList.add('open');
+    renderShopTab();
+  });
+  document.getElementById('close-shop').addEventListener('click', () => shopModal.classList.remove('open'));
+
+  document.getElementById('btn-levels').addEventListener('click', () => {
+    levelModal.classList.add('open');
+    renderLevelSelect();
+  });
+  document.getElementById('close-levels').addEventListener('click', () => levelModal.classList.remove('open'));
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeShopTab = btn.dataset.tab;
+      renderShopTab();
+    });
+  });
+
+  function openCrate(crate) {
+    if (saveData.diamonds < crate.diamondCost) {
+      showToast('Not enough Diamonds! Visit Diamond Vault 💎');
+      return;
+    }
+    saveData.diamonds -= crate.diamondCost;
+
+    const wonCoins = Math.floor(crate.coinMin + Math.random() * (crate.coinMax - crate.coinMin + 1));
+    saveData.coins += wonCoins;
+
+    let rewardText = `+${wonCoins} Coins`;
+    if (Math.random() <= crate.cosmeticChance) {
+      const candidateColors = COLORS.filter(c => crate.poolRarity.includes(c.rarity));
+      const candidateSkins = SKINS.filter(s => crate.poolRarity.includes(s.rarity));
+      const pool = [
+        ...candidateColors.map(c => ({ type: 'color', item: c })),
+        ...candidateSkins.map(s => ({ type: 'skin', item: s }))
+      ];
+
+      if (pool.length > 0) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        if (pick.type === 'color') {
+          if (!saveData.ownedColors.includes(pick.item.id)) {
+            saveData.ownedColors.push(pick.item.id);
+            saveData.equippedColor = pick.item.id;
+            rewardText = `Unlocked Color: ${pick.item.name} + ${wonCoins} Coins!`;
+          } else {
+            saveData.coins += 100;
+            rewardText = `Duplicate ${pick.item.name} (+100 Bonus Coins) + ${wonCoins} Coins!`;
+          }
+        } else {
+          if (!saveData.ownedSkins.includes(pick.item.id)) {
+            saveData.ownedSkins.push(pick.item.id);
+            saveData.equippedSkin = pick.item.id;
+            rewardText = `Unlocked Skin: ${pick.item.name} + ${wonCoins} Coins!`;
+          } else {
+            saveData.coins += 150;
+            rewardText = `Duplicate ${pick.item.name} (+150 Bonus Coins) + ${wonCoins} Coins!`;
+          }
+        }
+      }
+    }
+
+    writeSave();
+    showToast(`${crate.icon} ${crate.name}: ${rewardText}`);
+    renderShopTab();
+  }
+
+  function renderShopTab() {
+    const container = document.getElementById('shop-content');
+    container.innerHTML = '';
+
+    if (activeShopTab === 'crates') {
+      const info = document.createElement('div');
+      info.style.fontSize = '13px';
+      info.style.color = '#cbd5e1';
+      info.innerHTML = 'Spend <b>💎 Diamonds</b> to crack open Mystery Crates for Coins, Skins, and Stick Colors!';
+      container.appendChild(info);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+
+      CRATES.forEach(crate => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `
+          <span class="rarity-badge rarity-${crate.tier}">${crate.subtitle}</span>
+          <div style="font-size: 34px;">${crate.icon}</div>
+          <div style="font-weight: 800; font-size: 15px;">${crate.name}</div>
+          <div style="font-size: 12px; color: #94a3b8;">${crate.coinMin}-${crate.coinMax} 🪙 + ${Math.round(crate.cosmeticChance * 100)}% Gift</div>
+          <button class="action-btn diamond-btn">Open • 💎 ${crate.diamondCost}</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => openCrate(crate));
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    } else if (activeShopTab === 'skins') {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+
+      SKINS.forEach(skin => {
+        const owned = saveData.ownedSkins.includes(skin.id);
+        const equipped = saveData.equippedSkin === skin.id;
+        const card = document.createElement('div');
+        card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+        card.innerHTML = `
+          <span class="rarity-badge rarity-${skin.rarity}">${skin.rarity}</span>
+          <div style="font-size: 32px;">${skin.icon}</div>
+          <div style="font-weight: 800; font-size: 14px;">${skin.name}</div>
+          <div style="font-size: 11px; color: #94a3b8;">${skin.desc}</div>
+          <button class="action-btn ${equipped ? 'equipped-btn' : (owned ? 'owned' : '')}">
+            ${equipped ? 'Equipped' : (owned ? 'Equip' : `Buy • 🪙 ${skin.price}`)}
+          </button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (owned) {
+            saveData.equippedSkin = skin.id;
+            writeSave();
+            renderShopTab();
+          } else if (saveData.coins >= skin.price) {
+            saveData.coins -= skin.price;
+            saveData.ownedSkins.push(skin.id);
+            saveData.equippedSkin = skin.id;
+            writeSave();
+            showToast(`Equipped ${skin.name}!`);
+            renderShopTab();
+          } else {
+            showToast('Not enough Coins! Collect more or open a Crate.');
+          }
+        });
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    } else if (activeShopTab === 'colors') {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+
+      COLORS.forEach(col => {
+        const owned = saveData.ownedColors.includes(col.id);
+        const equipped = saveData.equippedColor === col.id;
+        const card = document.createElement('div');
+        card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+        card.innerHTML = `
+          <span class="rarity-badge rarity-${col.rarity}">${col.rarity}</span>
+          <div style="width: 34px; height: 34px; border-radius: 50%; background: ${col.hex}; box-shadow: 0 0 14px ${col.glow}; border: 2px solid #fff;"></div>
+          <div style="font-weight: 800; font-size: 14px;">${col.name}</div>
+          <button class="action-btn ${equipped ? 'equipped-btn' : (owned ? 'owned' : '')}">
+            ${equipped ? 'Equipped' : (owned ? 'Equip' : `Buy • 🪙 ${col.price}`)}
+          </button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (owned) {
+            saveData.equippedColor = col.id;
+            writeSave();
+            renderShopTab();
+          } else if (saveData.coins >= col.price) {
+            saveData.coins -= col.price;
+            saveData.ownedColors.push(col.id);
+            saveData.equippedColor = col.id;
+            writeSave();
+            showToast(`Equipped ${col.name}!`);
+            renderShopTab();
+          } else {
+            showToast('Not enough Coins!');
+          }
+        });
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    } else if (activeShopTab === 'bank') {
+      const note = document.createElement('div');
+      note.style.fontSize = '12px';
+      note.style.color = '#94a3b8';
+      note.textContent = 'Simulated In-App Store: Tap any Diamond bundle to claim Diamonds and test the Crate & Coin exchange!';
+      container.appendChild(note);
+
+      const convertCard = document.createElement('div');
+      convertCard.className = 'shop-item';
+      convertCard.style.flexDirection = 'row';
+      convertCard.style.justifyContent = 'space-between';
+      convertCard.innerHTML = `
+        <div style="text-align: left;">
+          <div style="font-weight: 800; font-size: 14px;">🪙 Coin Bag Exchange</div>
+          <div style="font-size: 12px; color: #94a3b8;">Trade 5 Diamonds for 250 Coins</div>
+        </div>
+        <button class="action-btn diamond-btn" style="width: auto; padding: 8px 14px;">💎 5 → 🪙 250</button>
+      `;
+      convertCard.querySelector('button').addEventListener('click', () => {
+        if (saveData.diamonds >= 5) {
+          saveData.diamonds -= 5;
+          saveData.coins += 250;
+          writeSave();
+          showToast('Exchanged 5 Diamonds for 250 Coins!');
+        } else {
+          showToast('Need at least 5 Diamonds!');
+        }
+      });
+      container.appendChild(convertCard);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+
+      DIAMOND_PACKS.forEach(pack => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `
+          <span class="rarity-badge rarity-rare">${pack.tag}</span>
+          <div style="font-size: 30px;">💎</div>
+          <div style="font-weight: 800; font-size: 15px;">+${pack.diamonds} Diamonds</div>
+          <div style="font-size: 12px; color: #94a3b8;">${pack.name}</div>
+          <button class="action-btn diamond-btn">${pack.priceLabel}</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          saveData.diamonds += pack.diamonds;
+          writeSave();
+          showToast(`Added +${pack.diamonds} Diamonds to your vault! 💎`);
+        });
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    }
+  }
+
+  function renderLevelSelect() {
+    const container = document.getElementById('level-content');
+    container.innerHTML = '';
+
+    LEVELS.forEach(lvl => {
+      const unlocked = lvl.id <= saveData.unlockedLevel;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      row.style.flexDirection = 'row';
+      row.style.justifyContent = 'space-between';
+      row.innerHTML = `
+        <div style="text-align: left;">
+          <div style="font-weight: 800; font-size: 15px;">${lvl.name}</div>
+          <div style="font-size: 12px; color: #94a3b8;">${unlocked ? 'Ready to climb' : 'Beat previous level to unlock'}</div>
+        </div>
+        <button class="action-btn ${lvl.id === saveData.currentLevel ? 'equipped-btn' : ''}" style="width: auto; padding: 8px 16px;">
+          ${unlocked ? 'Play' : '🔒 Locked'}
+        </button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        if (unlocked) {
+          levelModal.classList.remove('open');
+          loadLevel(lvl.id);
+        } else {
+          showToast('Complete the earlier level first!');
+        }
+      });
+      container.appendChild(row);
+    });
+  }
+
+  // =========================================================
+  // 10. MAIN ANIMATION LOOP
+  // =========================================================
+  let lastTime = performance.now();
+
+  function gameLoop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    updatePhysics(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = () => {
+    updateHUD();
+    loadLevel(saveData.currentLevel);
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>
